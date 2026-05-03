@@ -12,6 +12,16 @@ export interface CollaborationUser {
   avatar: string;
 }
 
+export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected' | 'reconnecting';
+
+export interface CollaborationUserWithPresence extends CollaborationUser {
+  isTyping: boolean;
+  lastActiveAt: number;
+  cursorPosition: { from: number; to: number } | null;
+  editingBlockId: string | null;
+  editingBlockType: string | null;
+}
+
 export interface UseDocumentPermissionResult {
   permissionData: DocumentPermissionData | null;
   isLoadingPermission: boolean;

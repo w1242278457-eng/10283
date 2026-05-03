@@ -1,6 +1,6 @@
 'use client';
 
-import { FileText, MessageSquare } from 'lucide-react';
+import { FileText, MessageSquare, RefreshCw } from 'lucide-react';
 
 import { CollaborationUsers } from './components/collaboration-users';
 import { DocumentActions } from './components/document-actions';
@@ -14,45 +14,57 @@ import { cn } from '@/utils';
 export default function DocumentHeader({
   provider,
   connectedUsers = [],
+  connectedUsersWithPresence = [],
   currentUser,
   documentId,
   documentName = '未命名文档',
   documentTitle,
   doc,
+  connectionStatus = 'connected',
+  isAISyncing = false,
 }: DocumentHeaderProps) {
   const isCollaborationMode = Boolean(provider) && Array.isArray(connectedUsers);
   const { editor } = useEditorStore();
   const { isOpen: isChatOpen, togglePanel } = useChatStore();
 
-  // 合并所有用户（当前用户 + 连接用户）
   const allUsers = [
     ...connectedUsers,
     ...(currentUser && !connectedUsers.find((u) => u.id === currentUser.id) ? [currentUser] : []),
   ];
 
-  // 获取实际显示的标题
   const displayTitle = documentTitle || documentName || '未命名文档';
 
   return (
     <div className="flex items-center justify-between px-6 py-3 bg-white border-b border-gray-200 dark:bg-gray-900 dark:border-gray-700 min-h-[60px] relative z-10">
-      {/* 左侧：文档标题 */}
       <div className="flex items-center space-x-3 min-w-0 flex-1">
         <div className="flex items-center space-x-2 min-w-0">
           <FileText className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
-          <h1 className="text-lg font-semibold text-gray-900 dark:text-gray-100 truncate">
-            {displayTitle || (isCollaborationMode ? '协作文档' : '文档编辑器')}
-          </h1>
+          <div className="flex items-center gap-2 min-w-0">
+            <h1 className="text-lg font-semibold text-gray-900 dark:text-gray-100 truncate">
+              {displayTitle || (isCollaborationMode ? '协作文档' : '文档编辑器')}
+            </h1>
+            {isAISyncing && (
+              <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 animate-pulse">
+                <RefreshCw className="w-3 h-3 text-green-600 dark:text-green-400 animate-spin" />
+                <span className="text-xs text-green-700 dark:text-green-300 font-medium">
+                  AI 内容同步中
+                </span>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* 右侧：协作用户列表和操作按钮 */}
       <div className="flex items-center space-x-3 flex-shrink-0">
-        {/* 协作用户显示 */}
         {isCollaborationMode && allUsers.length > 0 && (
-          <CollaborationUsers users={allUsers} currentUser={currentUser} />
+          <CollaborationUsers
+            users={allUsers}
+            usersWithPresence={connectedUsersWithPresence}
+            currentUser={currentUser}
+            connectionStatus={connectionStatus}
+          />
         )}
 
-        {/* 操作菜单 */}
         {editor && (
           <DocumentActions
             editor={editor}
@@ -64,7 +76,6 @@ export default function DocumentHeader({
           />
         )}
 
-        {/* 聊天开关按钮 */}
         <button
           onClick={togglePanel}
           className={cn(
@@ -79,7 +90,6 @@ export default function DocumentHeader({
           <MessageSquare className="w-4 h-4" />
         </button>
 
-        {/* GitHub 链接 */}
         <GithubLink />
       </div>
     </div>

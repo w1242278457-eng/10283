@@ -1,6 +1,29 @@
+import { useMemo } from 'react';
+
 import type { UserAvatarProps } from '../types';
 
-export function UserAvatar({ user, currentUser, index, total }: UserAvatarProps) {
+const BLOCK_TYPE_LABELS: Record<string, string> = {
+  paragraph: '正文',
+  heading: '标题',
+  bulletList: '列表',
+  orderedList: '有序列表',
+  codeBlock: '代码块',
+  table: '表格',
+  imageBlock: '图片',
+  blockquote: '引用',
+};
+
+function getBlockTypeLabel(type: string | null): string | null {
+  if (!type) return null;
+
+  const baseType = type.replace(/\d+$/, '');
+
+  return BLOCK_TYPE_LABELS[baseType] || baseType;
+}
+
+export function UserAvatar({ user, currentUser, index, total, isTyping, editingBlockType }: UserAvatarProps) {
+  const blockTypeLabel = useMemo(() => getBlockTypeLabel(editingBlockType), [editingBlockType]);
+
   return (
     <div className="relative group" style={{ zIndex: 50 + (total - index) }}>
       <div
@@ -37,20 +60,41 @@ export function UserAvatar({ user, currentUser, index, total }: UserAvatarProps)
 
         <div
           className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-gray-800 shadow-sm"
-          style={{ backgroundColor: user.color || '#10B981' }}
+          style={{
+            backgroundColor: isTyping ? '#10B981' : user.color || '#10B981',
+            animation: isTyping ? 'pulse 1.5s infinite' : 'none',
+          }}
         />
+
+        {isTyping && (
+          <div className="absolute -top-1 -right-1 flex items-center gap-0.5 px-1 py-0.5 bg-green-500 rounded-full shadow-md">
+            <span className="w-1 h-1 bg-white rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+            <span className="w-1 h-1 bg-white rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+            <span className="w-1 h-1 bg-white rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+          </div>
+        )}
       </div>
 
-      {/* 桌面端悬停提示 */}
       <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-xl opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-[9999] hidden lg:block">
         <div className="flex items-center space-x-2">
           <div
             className="w-2 h-2 rounded-full"
-            style={{ backgroundColor: user.color || '#10B981' }}
+            style={{ backgroundColor: isTyping ? '#10B981' : user.color || '#10B981' }}
           />
           <span className="font-medium">{user.name}</span>
           {user.id === currentUser?.id && <span className="text-green-400 text-xs">(您)</span>}
         </div>
+        {isTyping && (
+          <div className="mt-1 flex items-center gap-1 text-green-400 text-xs">
+            <span className="animate-pulse">正在输入</span>
+            {blockTypeLabel && <span className="text-gray-400">· {blockTypeLabel}</span>}
+          </div>
+        )}
+        {!isTyping && blockTypeLabel && (
+          <div className="mt-1 text-xs text-gray-400">
+            最近在编辑: {blockTypeLabel}
+          </div>
+        )}
         <div className="absolute bottom-full left-1/2 transform -translate-x-1/2">
           <div className="w-0 h-0 border-l-4 border-r-4 border-b-4 border-transparent border-b-gray-900" />
         </div>

@@ -49,6 +49,24 @@ const AgentEditPanel = dynamic(
   },
 );
 
+function getEditingBlockInfo(
+  doc: any,
+  from: number,
+): { blockId: string | null; blockType: string | null } {
+  const $from = doc.resolve(from);
+
+  for (let d = $from.depth; d >= 1; d--) {
+    const node = $from.node(d);
+    if (node.isBlock) {
+      const blockId = (node.attrs as { id?: string })?.id || null;
+      const blockType = node.type.name || null;
+      return { blockId, blockType };
+    }
+  }
+
+  return { blockId: null, blockType: null };
+}
+
 export default function DocumentPage() {
   const params = useParams();
   const searchParams = useSearchParams();
@@ -70,18 +88,17 @@ export default function DocumentPage() {
   const {
     provider,
     connectedUsers,
+    connectedUsersWithPresence,
     isCollaborationBootstrapReady,
     isIndexedDBReady,
     isServerSynced,
     serverReadOnly,
+    connectionStatus,
+    isAISyncing,
+    setLocalPresence,
+    broadcastAIAction,
   } = useCollaboration(documentId, doc, permissionData, currentUser);
 
-  /**
-   * Authoritative read-only flag.
-   * Priority: forceReadOnly > serverReadOnly (server-confirmed) > HTTP fallback.
-   * VIEW and COMMENT both lack edit permission on the backend, so both are treated
-   * as read-only in the fallback.
-   */
   const isReadOnly =
     forceReadOnly ||
     (serverReadOnly !== null
@@ -153,20 +170,63 @@ export default function DocumentPage() {
       },
       onDestroy: () => clearEditor(),
     },
-    // isReadOnly is intentionally excluded: permission changes are applied via
-    // editor.setEditable() below so the instance is never torn down mid-session.
     [doc, provider, currentUser, isCollaborationBootstrapReady, documentId, setEditor, clearEditor],
   );
 
-  // Keep editable state in sync without recreating the editor.
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     editor.setEditable(!isReadOnly, false);
   }, [editor, isReadOnly]);
 
-  // Enrich clipboard with document metadata for the AI chat reference feature.
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || editor.isDestroyed || !provider?.awareness) return;
+
+    const handleSelectionChange = () => {
+      const { state } = editor;
+      const { from, to } = state.selection;
+      const { blockId, blockType } = getEditingBlockInfo(state.doc, from);
+
+      setLocalPresence({
+        cursorPosition: { from, to },
+        editingBlockId: blockId,
+        editingBlockType: blockType,
+      });
+    };
+
+    const handleTransaction = ({ transaction }: { transaction: any }) => {
+      if (transaction.docChanged) {
+        const { state } = editor;
+        const { from, to } = state.selection;
+        const { blockId, blockType } = getEditingBlockInfo(state.doc, from);
+
+        setLocalPresence({
+          cursorPosition: { from, to },
+          editingBlockId: blockId,
+          editingBlockType: blockType,
+        });
+      }
+    };
+
+    editor.on('selectionUpdate', handleSelectionChange);
+    editor.on('transaction', handleTransaction);
+
+    const { state } = editor;
+    const { from, to } = state.selection;
+    const { blockId, blockType } = getEditingBlockInfo(state.doc, from);
+    setLocalPresence({
+      cursorPosition: { from, to },
+      editingBlockId: blockId,
+      editingBlockType: blockType,
+    });
+
+    return () => {
+      editor.off('selectionUpdate', handleSelectionChange);
+      editor.off('transaction', handleTransaction);
+    };
+  }, [editor, provider, setLocalPresence]);
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || !provider?.awareness) return;
 
     const handleCopy = (e: ClipboardEvent) => {
       const selection = window.getSelection();
@@ -284,11 +344,14 @@ export default function DocumentPage() {
       <DocumentHeader
         provider={provider}
         connectedUsers={connectedUsers}
+        connectedUsersWithPresence={connectedUsersWithPresence}
         currentUser={currentUser}
         documentId={documentId}
         documentTitle={permissionData?.documentTitle}
         documentName={`文档 ${documentId}`}
         doc={doc}
+        connectionStatus={connectionStatus}
+        isAISyncing={isAISyncing}
       />
 
       <div className="flex flex-1 overflow-hidden">

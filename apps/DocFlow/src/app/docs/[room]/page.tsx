@@ -70,10 +70,13 @@ export default function DocumentPage() {
   const {
     provider,
     connectedUsers,
+    connectedUsersWithPresence,
     isCollaborationBootstrapReady,
     isIndexedDBReady,
     isServerSynced,
     serverReadOnly,
+    connectionStatus,
+    isAISyncing,
   } = useCollaboration(documentId, doc, permissionData, currentUser);
 
   /**
@@ -284,11 +287,14 @@ export default function DocumentPage() {
       <DocumentHeader
         provider={provider}
         connectedUsers={connectedUsers}
+        connectedUsersWithPresence={connectedUsersWithPresence}
         currentUser={currentUser}
         documentId={documentId}
         documentTitle={permissionData?.documentTitle}
         documentName={`文档 ${documentId}`}
         doc={doc}
+        connectionStatus={connectionStatus}
+        isAISyncing={isAISyncing}
       />
 
       <div className="flex flex-1 overflow-hidden">
